@@ -152,7 +152,6 @@ h2 { font-size: 20px; margin-bottom: 16px; }
   </nav>
 
   <main>
-    <!-- Dashboard -->
     <section id="dashboard" class="section active">
       <h1>Good morning, Amanda</h1>
       <p class="subtitle">Here's everything for today</p>
@@ -172,7 +171,6 @@ h2 { font-size: 20px; margin-bottom: 16px; }
       </div>
     </section>
 
-    <!-- Calendar -->
     <section id="calendar" class="section">
       <h1>Calendar</h1>
       <p class="subtitle">Your appointments, kids' school, work, and family events</p>
@@ -182,7 +180,6 @@ h2 { font-size: 20px; margin-bottom: 16px; }
       </div>
     </section>
 
-    <!-- Emails -->
     <section id="emails" class="section">
       <h1>Inbox</h1>
       <p class="subtitle">Emails from school, work, and everything else</p>
@@ -192,7 +189,6 @@ h2 { font-size: 20px; margin-bottom: 16px; }
       </div>
     </section>
 
-    <!-- Tasks -->
     <section id="tasks" class="section">
       <h1>Tasks & To-dos</h1>
       <p class="subtitle">School forms, work deadlines, home, personal</p>
@@ -205,7 +201,6 @@ h2 { font-size: 20px; margin-bottom: 16px; }
       </div>
     </section>
 
-    <!-- Ask -->
     <section id="ask" class="section">
       <h1>Ask Anything</h1>
       <p class="subtitle">Tell me what you need — I'll handle emails, calendar, school, work, tasks, and more</p>
@@ -222,16 +217,14 @@ h2 { font-size: 20px; margin-bottom: 16px; }
 </div>
 
 <script>
-// ===== Google Auth Setup (replace CLIENT_ID & API_KEY) =====
-const CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
-const API_KEY = 'YOUR_GOOGLE_API_KEY';
-const SCOPES = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly';
+const CLIENT_ID = '119016258272-tlq8rm84mtdfs78gkema03iob04mojue.apps.googleusercontent.com';
+const API_KEY = 'AIzaSyC0XQnDRhBZUft4x1bl0NDuzvZbRhMIkJA';
+const SCOPES = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar.events';
 
 let tokenClient;
 let gapiInited = false;
 let gisInited = false;
 
-// Demo data
 const demoEvents = [
   { summary: "Kids' school drop-off", start: "8:00 AM" },
   { summary: "Work meeting - project review", start: "10:30 AM" },
@@ -276,7 +269,6 @@ document.getElementById('add-task').onclick = () => {
   }
 };
 
-// Navigation
 document.querySelectorAll('nav button').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
@@ -286,7 +278,6 @@ document.querySelectorAll('nav button').forEach(btn => {
   };
 });
 
-// Ask / Chat
 function addMsg(text, who) {
   const log = document.getElementById('chat-log');
   const div = document.createElement('div');
@@ -298,15 +289,15 @@ function addMsg(text, who) {
 
 async function handleAsk(q) {
   addMsg(q, 'user');
-  let reply = "I'm processing that. In the full version with your Google connected, I'll pull real data.";
+  let reply = "I'm processing that. With your Google account connected I can pull real data.";
   if (q.toLowerCase().includes('calendar') || q.toLowerCase().includes('appointment') || q.toLowerCase().includes('school')) {
-    reply = "Today: Kids drop-off 8am, Work meeting 10:30am, Parent-teacher 3pm, His doctor 5:15pm. Want me to move or add anything?";
+    reply = "Check the Calendar tab for real events once signed in. Want me to add or move something?";
   } else if (q.toLowerCase().includes('email')) {
-    reply = "Recent: School early dismissal Friday, Work schedule update, Coach practice moved. Want me to open any of them?";
+    reply = "Check the Emails tab for your real inbox once signed in.";
   } else if (q.toLowerCase().includes('task') || q.toLowerCase().includes('todo')) {
-    reply = "Open tasks: Sign permission slip, Buy supplies, Schedule oil change. What should I add or complete?";
+    reply = "Open tasks are listed. What should I add or complete?";
   } else {
-    reply = "Got it. I can help with calendar, emails, school stuff, work scheduling, tasks, and whatever else you need. Connect Google for live data, or tell me more.";
+    reply = "Got it. I can help with calendar, emails, school, work, tasks, and more. Sign in with Google for live data.";
   }
   setTimeout(() => addMsg(reply, 'ai'), 600);
 }
@@ -320,10 +311,15 @@ document.getElementById('ask-btn').onclick = () => {
 };
 document.getElementById('ask-input').onkeypress = e => { if (e.key === 'Enter') document.getElementById('ask-btn').click(); };
 
-// Google init (placeholder)
 function gapiLoaded() { gapi.load('client', initializeGapiClient); }
 async function initializeGapiClient() {
-  await gapi.client.init({ apiKey: API_KEY, discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest', 'https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest'] });
+  await gapi.client.init({
+    apiKey: API_KEY,
+    discoveryDocs: [
+      'https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest',
+      'https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest'
+    ]
+  });
   gapiInited = true;
   maybeEnableButtons();
 }
@@ -331,29 +327,68 @@ function gisLoaded() {
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID,
     scope: SCOPES,
-    callback: '',
+    callback: (resp) => {
+      if (resp.error) { console.error(resp); return; }
+      document.getElementById('auth-status').textContent = 'Signed in';
+      alert('Signed in! You can now load real Calendar and Gmail data.');
+    },
   });
   gisInited = true;
   maybeEnableButtons();
 }
 function maybeEnableButtons() {
   if (gapiInited && gisInited) {
-    document.getElementById('auth-status').textContent = 'Ready to sign in';
+    document.getElementById('auth-status').innerHTML = '<button class="btn" onclick="tokenClient.requestAccessToken()">Sign in with Google</button>';
   }
 }
 
 document.getElementById('load-calendar').onclick = async () => {
   if (!gapi.client.getToken()) {
-    alert('Sign in with Google first (add your CLIENT_ID in the code). Showing demo for now.');
+    alert('Please sign in with Google first.');
     return;
   }
-  alert('Real calendar load would happen here once OAuth is configured.');
+  try {
+    const response = await gapi.client.calendar.events.list({
+      calendarId: 'primary',
+      timeMin: (new Date()).toISOString(),
+      showDeleted: false,
+      singleEvents: true,
+      maxResults: 10,
+      orderBy: 'startTime'
+    });
+    const events = response.result.items || [];
+    document.getElementById('calendar-list').innerHTML = events.length
+      ? events.map(e => `<div class="event"><div class="event-time">${e.start.dateTime || e.start.date}</div>${e.summary || '(No title)'}</div>`).join('')
+      : '<p>No upcoming events found.</p>';
+  } catch (err) {
+    alert('Error loading calendar: ' + err.message);
+  }
 };
-document.getElementById('load-emails').onclick = () => alert('Real Gmail load once OAuth is set up.');
 
-// Init
+document.getElementById('load-emails').onclick = async () => {
+  if (!gapi.client.getToken()) {
+    alert('Please sign in with Google first.');
+    return;
+  }
+  try {
+    const response = await gapi.client.gmail.users.messages.list({ userId: 'me', maxResults: 10 });
+    const messages = response.result.messages || [];
+    let html = '';
+    for (const msg of messages) {
+      const detail = await gapi.client.gmail.users.messages.get({ userId: 'me', id: msg.id, format: 'metadata', metadataHeaders: ['From','Subject'] });
+      const headers = detail.result.payload.headers;
+      const from = headers.find(h => h.name === 'From')?.value || '';
+      const subject = headers.find(h => h.name === 'Subject')?.value || '(No subject)';
+      html += `<div class="email"><div class="email-from">${from}</div><strong>${subject}</strong></div>`;
+    }
+    document.getElementById('email-list').innerHTML = html || '<p>No emails found.</p>';
+  } catch (err) {
+    alert('Error loading emails: ' + err.message);
+  }
+};
+
 renderDemo();
-addMsg("Hi Amanda! Ask me anything about your day, emails, kids' school, work, or tasks. Connect Google for live data.", 'ai');
+addMsg("Hi Amanda! Sign in with Google to see your real emails and calendar. Ask me anything.", 'ai');
 
 window.gapiLoaded = gapiLoaded;
 window.gisLoaded = gisLoaded;
