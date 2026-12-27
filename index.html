@@ -154,19 +154,19 @@ h2 { font-size: 20px; margin-bottom: 16px; }
   <main>
     <section id="dashboard" class="section active">
       <h1>Good morning, Amanda</h1>
-      <p class="subtitle">Here's everything for today</p>
+      <p class="subtitle">Sign in to see your real appointments, emails, and tasks</p>
       <div class="grid">
         <div class="card">
           <h2>Today's Appointments</h2>
-          <div id="dash-events">Loading...</div>
+          <div id="dash-events">Sign in to load</div>
         </div>
         <div class="card">
           <h2>Recent Emails</h2>
-          <div id="dash-emails">Loading...</div>
+          <div id="dash-emails">Sign in to load</div>
         </div>
         <div class="card">
           <h2>Open Tasks</h2>
-          <div id="dash-tasks">Loading...</div>
+          <div id="dash-tasks">No tasks yet</div>
         </div>
       </div>
     </section>
@@ -176,7 +176,7 @@ h2 { font-size: 20px; margin-bottom: 16px; }
       <p class="subtitle">Your appointments, kids' school, work, and family events</p>
       <div class="card">
         <button class="btn" id="load-calendar">Load from Google Calendar</button>
-        <div id="calendar-list" style="margin-top:16px;"></div>
+        <div id="calendar-list" style="margin-top:16px;">Sign in first</div>
       </div>
     </section>
 
@@ -185,7 +185,7 @@ h2 { font-size: 20px; margin-bottom: 16px; }
       <p class="subtitle">Emails from school, work, and everything else</p>
       <div class="card">
         <button class="btn" id="load-emails">Load from Gmail</button>
-        <div id="email-list" style="margin-top:16px;"></div>
+        <div id="email-list" style="margin-top:16px;">Sign in first</div>
       </div>
     </section>
 
@@ -197,7 +197,7 @@ h2 { font-size: 20px; margin-bottom: 16px; }
           <input id="new-task" placeholder="Add a task..." style="flex:1; padding:10px 14px; border-radius:8px; border:1px solid var(--border); background:#0f1419; color:var(--ink);">
           <button class="btn" id="add-task">Add</button>
         </div>
-        <div id="task-list"></div>
+        <div id="task-list">No tasks yet</div>
       </div>
     </section>
 
@@ -225,29 +225,12 @@ let tokenClient;
 let gapiInited = false;
 let gisInited = false;
 
-const demoEvents = [
-  { summary: "Kids' school drop-off", start: "8:00 AM" },
-  { summary: "Work meeting - project review", start: "10:30 AM" },
-  { summary: "Parent-teacher conference", start: "3:00 PM" },
-  { summary: "His doctor appointment", start: "5:15 PM" }
-];
-const demoEmails = [
-  { from: "School Office", subject: "Early dismissal Friday", snippet: "Reminder: early dismissal at 1pm this Friday..." },
-  { from: "Work", subject: "Schedule update", snippet: "Please confirm your availability for next week's shifts..." },
-  { from: "Coach", subject: "Practice moved", snippet: "Soccer practice is moved to 4pm tomorrow..." }
-];
-let tasks = JSON.parse(localStorage.getItem('amanda-tasks') || '["Sign permission slip", "Buy supplies for project", "Schedule oil change"]');
-
-function renderDemo() {
-  document.getElementById('dash-events').innerHTML = demoEvents.map(e => `<div class="event"><div class="event-time">${e.start}</div>${e.summary}</div>`).join('');
-  document.getElementById('dash-emails').innerHTML = demoEmails.map(e => `<div class="email"><div class="email-from">${e.from}</div>${e.subject}</div>`).join('');
-  renderTasks();
-  document.getElementById('calendar-list').innerHTML = demoEvents.map(e => `<div class="event"><div class="event-time">${e.start}</div>${e.summary}</div>`).join('');
-  document.getElementById('email-list').innerHTML = demoEmails.map(e => `<div class="email"><div class="email-from">${e.from}</div><strong>${e.subject}</strong><br><span style="color:var(--muted);font-size:13px">${e.snippet}</span></div>`).join('');
-}
+let tasks = JSON.parse(localStorage.getItem('amanda-tasks') || '[]');
 
 function renderTasks() {
-  const html = tasks.map((t, i) => `<div class="task"><input type="checkbox" data-i="${i}"> ${t}</div>`).join('');
+  const html = tasks.length
+    ? tasks.map((t, i) => `<div class="task"><input type="checkbox" data-i="${i}"> ${t}</div>`).join('')
+    : '<p>No tasks yet</p>';
   document.getElementById('dash-tasks').innerHTML = html;
   document.getElementById('task-list').innerHTML = html;
   document.querySelectorAll('.task input').forEach(cb => {
@@ -289,15 +272,9 @@ function addMsg(text, who) {
 
 async function handleAsk(q) {
   addMsg(q, 'user');
-  let reply = "I'm processing that. With your Google account connected I can pull real data.";
-  if (q.toLowerCase().includes('calendar') || q.toLowerCase().includes('appointment') || q.toLowerCase().includes('school')) {
-    reply = "Check the Calendar tab for real events once signed in. Want me to add or move something?";
-  } else if (q.toLowerCase().includes('email')) {
-    reply = "Check the Emails tab for your real inbox once signed in.";
-  } else if (q.toLowerCase().includes('task') || q.toLowerCase().includes('todo')) {
-    reply = "Open tasks are listed. What should I add or complete?";
-  } else {
-    reply = "Got it. I can help with calendar, emails, school, work, tasks, and more. Sign in with Google for live data.";
+  let reply = "Sign in with Google first so I can access your real emails and calendar.";
+  if (gapi.client && gapi.client.getToken()) {
+    reply = "I can help with that. Use the Calendar or Emails tabs to load your real data, or tell me more.";
   }
   setTimeout(() => addMsg(reply, 'ai'), 600);
 }
@@ -342,7 +319,7 @@ function gisLoaded() {
           return; 
         }
         document.getElementById('auth-status').textContent = 'Signed in';
-        alert('Signed in! You can now load real Calendar and Gmail data.');
+        alert('Signed in! You can now load your real Calendar and Gmail.');
       },
     });
     gisInited = true;
@@ -373,9 +350,11 @@ document.getElementById('load-calendar').onclick = async () => {
       orderBy: 'startTime'
     });
     const events = response.result.items || [];
-    document.getElementById('calendar-list').innerHTML = events.length
+    const html = events.length
       ? events.map(e => `<div class="event"><div class="event-time">${e.start.dateTime || e.start.date}</div>${e.summary || '(No title)'}</div>`).join('')
       : '<p>No upcoming events found.</p>';
+    document.getElementById('calendar-list').innerHTML = html;
+    document.getElementById('dash-events').innerHTML = html;
   } catch (err) {
     alert('Error loading calendar: ' + err.message);
   }
@@ -397,13 +376,15 @@ document.getElementById('load-emails').onclick = async () => {
       const subject = headers.find(h => h.name === 'Subject')?.value || '(No subject)';
       html += `<div class="email"><div class="email-from">${from}</div><strong>${subject}</strong></div>`;
     }
-    document.getElementById('email-list').innerHTML = html || '<p>No emails found.</p>';
+    html = html || '<p>No emails found.</p>';
+    document.getElementById('email-list').innerHTML = html;
+    document.getElementById('dash-emails').innerHTML = html;
   } catch (err) {
     alert('Error loading emails: ' + err.message);
   }
 };
 
-renderDemo();
+renderTasks();
 addMsg("Hi Amanda! Sign in with Google to see your real emails and calendar. Ask me anything.", 'ai');
 </script>
 </body>
