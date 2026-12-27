@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Amanda's Hub</title>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://apis.google.com/js/api.js" async defer></script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="gisLoaded()"></script>
+<script src="https://apis.google.com/js/api.js" async defer onload="gapiLoaded()"></script>
 <style>
 :root {
   --bg: #0f1419;
@@ -139,7 +139,7 @@ h2 { font-size: 20px; margin-bottom: 16px; }
 <body>
 <header>
   <div class="logo">Amanda's <span>Hub</span></div>
-  <div id="auth-status">Sign in to connect your accounts</div>
+  <div id="auth-status">Loading sign-in...</div>
 </header>
 
 <div class="container">
@@ -311,30 +311,46 @@ document.getElementById('ask-btn').onclick = () => {
 };
 document.getElementById('ask-input').onkeypress = e => { if (e.key === 'Enter') document.getElementById('ask-btn').click(); };
 
-function gapiLoaded() { gapi.load('client', initializeGapiClient); }
+function gapiLoaded() { 
+  gapi.load('client', initializeGapiClient); 
+}
 async function initializeGapiClient() {
-  await gapi.client.init({
-    apiKey: API_KEY,
-    discoveryDocs: [
-      'https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest',
-      'https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest'
-    ]
-  });
-  gapiInited = true;
-  maybeEnableButtons();
+  try {
+    await gapi.client.init({
+      apiKey: API_KEY,
+      discoveryDocs: [
+        'https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest',
+        'https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest'
+      ]
+    });
+    gapiInited = true;
+    maybeEnableButtons();
+  } catch (e) {
+    console.error('gapi init error', e);
+    document.getElementById('auth-status').textContent = 'Google load error';
+  }
 }
 function gisLoaded() {
-  tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: CLIENT_ID,
-    scope: SCOPES,
-    callback: (resp) => {
-      if (resp.error) { console.error(resp); return; }
-      document.getElementById('auth-status').textContent = 'Signed in';
-      alert('Signed in! You can now load real Calendar and Gmail data.');
-    },
-  });
-  gisInited = true;
-  maybeEnableButtons();
+  try {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: SCOPES,
+      callback: (resp) => {
+        if (resp.error) { 
+          console.error(resp); 
+          alert('Sign-in error: ' + resp.error);
+          return; 
+        }
+        document.getElementById('auth-status').textContent = 'Signed in';
+        alert('Signed in! You can now load real Calendar and Gmail data.');
+      },
+    });
+    gisInited = true;
+    maybeEnableButtons();
+  } catch (e) {
+    console.error('GIS init error', e);
+    document.getElementById('auth-status').textContent = 'Sign-in setup error';
+  }
 }
 function maybeEnableButtons() {
   if (gapiInited && gisInited) {
@@ -389,9 +405,6 @@ document.getElementById('load-emails').onclick = async () => {
 
 renderDemo();
 addMsg("Hi Amanda! Sign in with Google to see your real emails and calendar. Ask me anything.", 'ai');
-
-window.gapiLoaded = gapiLoaded;
-window.gisLoaded = gisLoaded;
 </script>
 </body>
 </html>
